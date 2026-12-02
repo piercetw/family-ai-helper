@@ -1,0 +1,26 @@
+{
+  "scam": [
+    {
+      "mode": "scam",
+      "text": "【國泰世華】您的帳戶因異常登入已被凍結，請於24小時內點擊 https://cathay-verify.top/login 驗證身分，否則將停用。客服專員 LINE：@cathay888"
+    },
+    {
+      "mode": "scam",
+      "text": "媽，我今天跟朋友約吃飯，晚點回家，不用等我。"
+    },
+    {
+      "mode": "scam",
+      "text": "恭喜您獲選投資群 VIP，老師帶單保證獲利，月入10萬不是夢！加LINE入群：https://reurl.cc/abc123"
+    }
+  ],
+  "helper": [
+    {
+      "mode": "helper",
+      "problem": "我媽說電腦一直跳出廣告視窗，瀏覽器好像中毒了，一打開就亂跳。"
+    },
+    {
+      "mode": "helper",
+      "problem": "爸爸的電腦開機後變得很慢，什麼都會卡。"
+    }
+  ]
+}

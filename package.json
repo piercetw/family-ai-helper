@@ -1,0 +1,19 @@
+{
+  "name": "family-ai-helper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scam checker + remote computer helper (NusaKVM) + any-screen MCP tools — one transform(), three entry points",
+  "scripts": {
+    "start": "node server.js",
+    "mcp": "node mcp-server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "express": "^4.21.2",
+    "zod": "^3.23.8"
+  }
+}

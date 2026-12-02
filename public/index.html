@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Family AI Helper — 詐騙判讀 + 遠端顧問</title>
+<style>
+:root { --paper:#f3eee4; --ink:#1a1612; --muted:#5e574e; --line:#d6cdc0; --card:#fffaf2; --accent:#1f6b4a; --bad:#9b2c2c; --bad-soft:#f8e6e4; --warn:#8a4b12; --warn-soft:#f6ead6; --ok-soft:#e1f0e7; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: Palatino, "Songti TC", "Noto Serif TC", serif; background:var(--paper); color:var(--ink); line-height:1.55; }
+header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+header { padding-top: 26px; }
+.kicker { font: 700 11px/1 system-ui, sans-serif; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+h1 { font-size: clamp(26px,4vw,38px); margin: 8px 0 4px; }
+.pitch { color: var(--muted); margin: 0; }
+.tabs { display:flex; gap:8px; margin: 18px 0 0; font-family: system-ui, sans-serif; }
+.tab { border:1px solid var(--line); background:var(--card); padding:8px 14px; border-radius:999px; cursor:pointer; font-size:14px; }
+.tab.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+main { display:grid; grid-template-columns: 1fr 1fr; gap:20px; padding-top:18px; padding-bottom:40px; align-items:start; }
+@media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+.card h2 { margin:0 0 10px; font: 700 12px/1 system-ui, sans-serif; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+textarea { width:100%; min-height:150px; border:1px solid var(--line); border-radius:8px; padding:10px; font: 15px/1.5 inherit; font-family: inherit; background:#fff; resize:vertical; }
+.row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-family: system-ui, sans-serif; }
+button { font: 600 14px system-ui, sans-serif; border:1px solid var(--accent); background:var(--accent); color:#fff; padding:9px 16px; border-radius:8px; cursor:pointer; }
+button.ghost { background:transparent; color:var(--accent); }
+.badge { display:inline-block; padding:4px 12px; border-radius:999px; font: 700 14px system-ui, sans-serif; }
+.risk-高 { background:var(--bad-soft); color:var(--bad); } .risk-中 { background:var(--warn-soft); color:var(--warn); } .risk-低 { background:var(--ok-soft); color:var(--accent); }
+ul, ol { padding-left: 20px; margin: 6px 0; }
+.act { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; }
+.act b { color: var(--accent); } .muted { color: var(--muted); font-size: 13px; }
+footer { padding-bottom: 30px; color: var(--muted); font-size: 13px; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Nusa Hackathon · Demo 6</div>
+  <h1>Family AI Helper</h1>
+  <p class="pitch">長輩收到可疑訊息、電腦出狀況，AI 先幫你看一眼。同一個 transform()，三個入口：LINE、MCP、NusaKVM。</p>
+  <div class="tabs">
+    <button class="tab on" data-mode="scam">🛡️ 詐騙訊息判讀</button>
+    <button class="tab" data-mode="helper">🖥️ 爸媽電腦遠端顧問</button>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2 id="inTitle">貼上可疑訊息</h2>
+    <textarea id="input"></textarea>
+    <div id="shotRow" class="row hidden">
+      <label class="muted">（選填）截圖：<input type="file" id="shot" accept="image/*" /></label>
+    </div>
+    <div class="row" id="samples"></div>
+    <div class="row">
+      <button id="go">分析</button>
+      <button class="ghost hidden" id="exec">模擬執行（mock KVM）</button>
+    </div>
+    <p class="muted" id="hint"></p>
+  </section>
+  <section class="card">
+    <h2>結果</h2>
+    <div id="out" class="muted">按下「分析」就會在這裡顯示。</div>
+  </section>
+</main>
+<footer>Mock 模式不需要 API key；KVM 動作只會被記錄，不會碰到真的電腦。LINE webhook 與真實 NusaKVM 是 scaffold。</footer>
+<script>
+let mode = "scam", samples = null, shotData = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.mode === m));
+  $("inTitle").textContent = m === "scam" ? "貼上可疑訊息" : "描述電腦的問題";
+  $("shotRow").classList.toggle("hidden", m !== "helper");
+  $("exec").classList.toggle("hidden", m !== "helper");
+  $("hint").textContent = m === "scam" ? "規則式判讀，完全在本機執行。" : "會輸出 KVM 動作計畫（screenshot / click / type / key）。座標只是示意。";
+  const list = samples[m];
+  $("samples").innerHTML = list.map((s, i) => `<button class="ghost" data-i="${i}">範例 ${i + 1}</button>`).join("");
+  $("samples").querySelectorAll("button").forEach((b) => b.onclick = () => { $("input").value = m === "scam" ? list[b.dataset.i].text : list[b.dataset.i].problem; });
+  $("input").value = m === "scam" ? list[0].text : list[0].problem;
+  $("out").innerHTML = '<span class="muted">按下「分析」就會在這裡顯示。</span>';
+}
+
+function render(r) {
+  if (r.mode === "scam") {
+    return `<p><span class="badge risk-${esc(r.risk)}">風險：${esc(r.risk)}</span> <span class="muted">${r.score}/100 · ${esc(r.provider)}</span></p>
+      <b>原因</b><ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <b>該怎麼做</b><ol>${r.actions.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+  }
+  const acts = r.actions.map((a) => {
+    const detail = a.type === "click" ? `(${a.x ?? "?"}, ${a.y ?? "?"}) ${esc(a.target || "")}` : a.type === "type" ? `"${esc(a.text)}"` : a.type === "key" ? esc((a.keys || []).join("+")) : "";
+    return `<div class="act">${a.step}. <b>${esc(a.type)}</b> ${detail}<br><span class="muted">${esc(a.why || "")}</span></div>`;
+  }).join("");
+  return `<p><b>診斷：</b>${esc(r.diagnosis)}</p><p class="muted">${esc(r.safety)}${r.needsConfirmation ? "（需要先確認）" : ""}</p>${acts}
+    <p class="muted">${esc(r.screenshotNote || "")}<br>adapter: ${esc(r.kvm)} · ${esc(r.provider)}${r.executed ? " · 已模擬執行 " + r.executionResults.length + " 步" : ""}${r.executionNote ? " · " + esc(r.executionNote) : ""}</p>`;
+}
+
+async function run(execute) {
+  $("out").textContent = "分析中…";
+  const body = mode === "scam" ? { mode, text: $("input").value } : { mode, problem: $("input").value, screenshot: shotData, execute };
+  const res = await fetch("/api/transform", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  $("out").innerHTML = res.ok ? render(data) : `<span style="color:var(--bad)">${esc(data.error)}</span>`;
+}
+
+$("go").onclick = () => run(false);
+$("exec").onclick = () => run(true);
+$("shot").onchange = (e) => {
+  const f = e.target.files[0]; if (!f) { shotData = null; return; }
+  const rd = new FileReader(); rd.onload = () => { shotData = rd.result; }; rd.readAsDataURL(f);
+};
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setMode(t.dataset.mode));
+fetch("/api/sample").then((r) => r.json()).then((s) => { samples = s; setMode("scam"); });
+</script>
+</body>
+</html>
